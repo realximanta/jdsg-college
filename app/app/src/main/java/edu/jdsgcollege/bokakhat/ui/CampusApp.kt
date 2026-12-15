@@ -35,6 +35,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.view.WindowCompat
+import android.app.Activity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -68,6 +70,14 @@ fun CampusApp() {
     var settingsReturn by rememberSaveable { mutableStateOf(Page.Home.name) }
     var aboutReturn by rememberSaveable { mutableStateOf(Page.Campus.name) }
     val dark = theme == "Dark" || (theme == "System" && isSystemInDarkTheme())
+    SideEffect {
+        (context as? Activity)?.window?.let { window ->
+            WindowCompat.getInsetsController(window, window.decorView).apply {
+                isAppearanceLightStatusBars = !dark
+                isAppearanceLightNavigationBars = !dark
+            }
+        }
+    }
     val snackbar = remember { SnackbarHostState() }
     var message by remember { mutableStateOf<String?>(null) }
     val uri = LocalUriHandler.current
@@ -121,10 +131,10 @@ fun CampusApp() {
             },
             bottomBar = {
                 if (current in tabs) Surface(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), shadowElevation = 6.dp,
+                    modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 12.dp, vertical = 6.dp), shadowElevation = 6.dp,
                     shape = RoundedCornerShape(28.dp)
                 ) {
-                    NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
+                    NavigationBar(containerColor = MaterialTheme.colorScheme.surface, windowInsets = WindowInsets(0, 0, 0, 0)) {
                         tabs.forEach { tab ->
                             NavigationBarItem(selected = current == tab, onClick = { navigate(tab) }, modifier = Modifier.testTag("nav-" + tab.name),
                                 icon = { Icon(tab.icon, contentDescription = null) },
@@ -138,8 +148,11 @@ fun CampusApp() {
                 targetState = current,
                 modifier = Modifier.fillMaxSize().padding(padding),
                 transitionSpec = {
-                    (fadeIn(tween(200)) + slideInHorizontally(tween(280)) { it / 12 })
-                        .togetherWith(fadeOut(tween(120)) + slideOutHorizontally(tween(180)) { -it / 20 })
+                    val from = tabs.indexOf(initialState)
+                    val to = tabs.indexOf(targetState)
+                    val direction = if (from >= 0 && to >= 0 && to < from) -1 else 1
+                    (fadeIn(tween(220)) + slideInHorizontally(tween(300, easing = FastOutSlowInEasing)) { direction * it / 10 })
+                        .togetherWith(fadeOut(tween(140)) + slideOutHorizontally(tween(200)) { -direction * it / 16 })
                 }, label = "campus route"
             ) { destination ->
                 stateHolder.SaveableStateProvider(destination.name) {

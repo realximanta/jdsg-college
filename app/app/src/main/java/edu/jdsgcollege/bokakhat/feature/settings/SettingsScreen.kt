@@ -28,6 +28,10 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import coil.compose.AsyncImage
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
@@ -50,11 +54,13 @@ import edu.jdsgcollege.bokakhat.feature.notices.*
 internal fun Settings(theme: String, onTheme: (String) -> Unit) = ScrollPage {
     Section("Make it yours", "Appearance and preferences")
     Card(Modifier.fillMaxWidth(), shape = shape, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-        Column(Modifier.padding(16.dp)) {
+        Column(Modifier.padding(16.dp).selectableGroup()) {
             Text("Appearance", style = MaterialTheme.typography.titleLarge)
             listOf("System", "Light", "Dark").forEach { option ->
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    RadioButton(selected = theme == option, onClick = { onTheme(option) })
+                Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("theme-" + option)
+                    .selectable(selected = theme == option, onClick = { onTheme(option) }, role = Role.RadioButton),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(selected = theme == option, onClick = null)
                     Text(option)
                 }
             }

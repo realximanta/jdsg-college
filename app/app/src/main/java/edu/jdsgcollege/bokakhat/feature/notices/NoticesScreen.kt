@@ -61,7 +61,7 @@ internal fun Notices(openSite: () -> Unit, model: NoticeViewModel) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { Section("Notice board", "Announcements, exams and college updates") }
         item {
-            OutlinedTextField(query, { model.query = it }, Modifier.fillMaxWidth(), singleLine = true,
+            OutlinedTextField(query, { model.query = it }, Modifier.fillMaxWidth().testTag("notice-search"), singleLine = true,
                 label = { Text("Search notices") }, leadingIcon = { Icon(Icons.Default.Search, null) },
                 trailingIcon = { if (query.isNotEmpty()) IconButton(onClick = { model.query = "" }) { Icon(Icons.Default.Clear, "Clear search") } },
                 shape = RoundedCornerShape(20.dp))
@@ -90,7 +90,7 @@ internal fun Notices(openSite: () -> Unit, model: NoticeViewModel) {
                 if (preview) null else openSite)
         }
         items(filtered, key = { it.id }) { notice ->
-            Card(onClick = { selected = notice }, modifier = Modifier.fillMaxWidth(), shape = shape,
+            Card(onClick = { selected = notice }, modifier = Modifier.fillMaxWidth().testTag("notice-" + notice.id), shape = shape,
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                 Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -100,7 +100,7 @@ internal fun Notices(openSite: () -> Unit, model: NoticeViewModel) {
                     }
                     IconButton(onClick = {
                         model.toggleSaved(notice.id)
-                    }) { Icon(if (notice.id in savedIds) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
+                    }, modifier = Modifier.testTag("bookmark-" + notice.id)) { Icon(if (notice.id in savedIds) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
                         if (notice.id in savedIds) "Remove bookmark" else "Bookmark") }
                 }
             }

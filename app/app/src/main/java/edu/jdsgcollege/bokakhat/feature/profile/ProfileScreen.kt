@@ -28,6 +28,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import coil.compose.AsyncImage
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
@@ -73,8 +74,8 @@ internal fun Profile(onSave: () -> Unit) = ScrollPage {
         }
     }
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        FilterChip(student, { student = true }, { Text("Student") })
-        FilterChip(!student, { student = false }, { Text("Teacher") })
+        FilterChip(student, { student = true }, { Text("Student") }, modifier = Modifier.testTag("role-student"))
+        FilterChip(!student, { student = false }, { Text("Teacher") }, modifier = Modifier.testTag("role-teacher"))
     }
     AnimatedContent(student, label = "profile role") { isStudent ->
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {

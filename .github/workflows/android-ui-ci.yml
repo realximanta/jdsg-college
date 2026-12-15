@@ -13,6 +13,7 @@ concurrency:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -43,3 +44,29 @@ jobs:
           name: jdsg-ui-debug
           path: app/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          test -r /dev/kvm && test -w /dev/kvm
+      - name: Run Android device tests and capture screenshots
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disable-animations: true
+          emulator-boot-timeout: 180
+          script: bash app/scripts/verify-device.sh
+      - name: Upload device verification artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jdsg-device-verification
+          path: |
+            app/device-verification/
+            app/app/build/test-results/testDebugUnitTest/
+            app/app/build/reports/lint-results-debug.html
+          if-no-files-found: warn
