@@ -1,5 +1,6 @@
 package edu.jdsgcollege.bokakhat.ui
 
+import edu.jdsgcollege.bokakhat.feature.notices.*
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
