@@ -2,11 +2,15 @@ package edu.jdsgcollege.bokakhat.ui
 
 import android.content.Context
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import android.net.Uri
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -19,6 +23,10 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
+import coil.compose.AsyncImage
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -61,6 +69,9 @@ fun CampusApp() {
     var theme by remember { mutableStateOf(prefs.getString("theme", "System") ?: "System") }
     var page by rememberSaveable { mutableStateOf(Page.Home.name) }
     val current = Page.valueOf(page)
+    val stateHolder = rememberSaveableStateHolder()
+    var settingsReturn by rememberSaveable { mutableStateOf(Page.Home.name) }
+    var aboutReturn by rememberSaveable { mutableStateOf(Page.Campus.name) }
     val dark = theme == "Dark" || (theme == "System" && isSystemInDarkTheme())
     val snackbar = remember { SnackbarHostState() }
     var message by remember { mutableStateOf<String?>(null) }
@@ -68,14 +79,20 @@ fun CampusApp() {
     val openSite: () -> Unit = {
         try { uri.openUri(Website) } catch (_: Exception) { message = "No browser is available." }
     }
-    val navigate: (Page) -> Unit = { page = it.name }
-    BackHandler(current != Page.Home) {
+    val navigate: (Page) -> Unit = { destination ->
+        if (destination == Page.Settings && current != Page.Settings) settingsReturn = current.name
+        if (destination == Page.About && current != Page.About) aboutReturn = current.name
+        page = destination.name
+    }
+    val goBack: () -> Unit = {
         page = when(current) {
-            Page.Profile, Page.Welcome, Page.Settings -> Page.Account.name
-            Page.About -> Page.Campus.name
+            Page.Profile, Page.Welcome -> Page.Account.name
+            Page.Settings -> settingsReturn
+            Page.About -> aboutReturn
             else -> Page.Home.name
         }
     }
+    BackHandler(current != Page.Home, onBack = goBack)
     LaunchedEffect(message) {
         message?.let { snackbar.showSnackbar(it); message = null }
     }
@@ -111,12 +128,10 @@ fun CampusApp() {
                         } else Text(current.label)
                     },
                     navigationIcon = {
-                        if (current !in tabs) IconButton(onClick = {
-                            navigate(if (current == Page.About) Page.Campus else Page.Account)
-                        }) { Icon(Icons.Default.ArrowBack, "Back") }
+                        if (current !in tabs) IconButton(onClick = goBack) { Icon(Icons.Default.ArrowBack, "Back") }
                     },
                     actions = {
-                        IconButton(onClick = { navigate(Page.Settings) }) {
+                        if (current != Page.Settings) IconButton(onClick = { navigate(Page.Settings) }) {
                             Icon(Icons.Default.Settings, "Settings")
                         }
                     },
@@ -146,6 +161,7 @@ fun CampusApp() {
                         .togetherWith(fadeOut(tween(120)) + slideOutHorizontally(tween(180)) { -it / 20 })
                 }, label = "campus route"
             ) { destination ->
+                stateHolder.SaveableStateProvider(destination.name) {
                 when (destination) {
                     Page.Home -> Home(navigate, openSite)
                     Page.Notices -> Notices(openSite)
@@ -158,6 +174,7 @@ fun CampusApp() {
                     }
                     Page.Profile -> Profile { message = "Preview only. Profile data was not uploaded or saved." }
                     Page.About -> About(openSite)
+                }
                 }
             }
         }
@@ -270,7 +287,7 @@ private fun Notices(openSite: () -> Unit) {
                 shape = RoundedCornerShape(20.dp))
         }
         item {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("All", "Exams", "Admissions", "General").forEach { value ->
                     FilterChip(selected = category == value, onClick = { category = value }, label = { Text(value) })
                 }
@@ -409,7 +426,23 @@ private fun Profile(onSave: () -> Unit) = ScrollPage {
     var semester by remember { mutableStateOf("") }
     var roll by remember { mutableStateOf("") }
     var designation by remember { mutableStateOf("") }
+    var phone by remember { mutableStateOf("") }
+    var emergency by remember { mutableStateOf("") }
+    var photo by remember { mutableStateOf<Uri?>(null) }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { photo = it }
     Section("Profile preview", "UI only. Please use example information.")
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Box(Modifier.size(80.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
+            contentAlignment = Alignment.Center) {
+            if (photo != null) AsyncImage(model = photo, contentDescription = "Selected local profile image",
+                modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            else Icon(Icons.Default.Person, null, Modifier.size(40.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
+        }
+        Column {
+            TextButton(onClick = { picker.launch("image/*") }) { Text("Choose local photo") }
+            if (photo != null) TextButton(onClick = { photo = null }) { Text("Remove photo") }
+        }
+    }
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         FilterChip(student, { student = true }, { Text("Student") })
         FilterChip(!student, { student = false }, { Text("Teacher") })
@@ -427,7 +460,11 @@ private fun Profile(onSave: () -> Unit) = ScrollPage {
             }
         }
     }
-    Text("Avatar, contact information and secure profile storage will be enabled with authentication. No data is saved here.", style = MaterialTheme.typography.bodySmall)
+    OutlinedTextField(phone, { phone = it }, Modifier.fillMaxWidth(), label = { Text("Phone number (example)") },
+        singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone), shape = RoundedCornerShape(16.dp))
+    if (student) OutlinedTextField(emergency, { emergency = it }, Modifier.fillMaxWidth(), label = { Text("Emergency contact (optional)") },
+        singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone), shape = RoundedCornerShape(16.dp))
+    Text("Profile photo and fields are held in memory for this preview only. Nothing is uploaded or saved; use example information.", style = MaterialTheme.typography.bodySmall)
     Button(onClick = onSave, enabled = name.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text("Preview save") }
 }
 

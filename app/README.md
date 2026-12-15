@@ -7,7 +7,7 @@ Independent student-developed campus companion. The college website is https://j
 1. Android UI: native Compose navigation, emblem, guest home, notices, campus, account, profile preview, theme settings, accessibility and verification.
 2. Backend: Google OAuth, Cloudflare Workers/D1/KV/R2, real notice ingestion, profile verification/storage and alerts. Review the web portal and legacy services separately.
 
-This PR deliberately makes no API calls. Sample notices are opt-in and explicitly labeled. The live notice feed is empty until integration; website links open in the device browser. Profile forms are previews, not account creation. No credentials, actual profile data, or teacher privileges are stored. Only the appearance preference is persisted; example bookmarks are saved in UI state.
+This PR deliberately makes no API calls. Sample notices are opt-in and explicitly labeled. The live notice feed is empty until integration; website links open in the device browser. Profile forms and local image selection are previews, not account creation. The selected image is never uploaded. No credentials, actual profile data, or teacher privileges are stored. Only the appearance preference is persisted; example bookmarks and filters are retained in UI state across tab navigation.
 
 ## Build
 

@@ -1,3 +1,5 @@
+> **v3 Android frontend milestone:** See [app/README.md](app/README.md) for the current build and scope. The Android frontend is being rebuilt as an independent student-developed companion; the legacy backend and web-portal documentation below describes v2, not a deployed v3 service.
+
 <div align="center">
 
   <h1>🎓 JDSG College Portal</h1>
