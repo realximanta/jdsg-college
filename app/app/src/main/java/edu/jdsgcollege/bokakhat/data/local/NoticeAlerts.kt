@@ -18,21 +18,21 @@ internal object NoticeAlerts {
     private fun prefs(context: Context) = context.applicationContext.getSharedPreferences("campus_notice_alerts", Context.MODE_PRIVATE)
     fun enabled(context: Context): Boolean = prefs(context).getBoolean("enabled", false)
     fun setEnabled(context: Context, enabled: Boolean) {
-        val manager = context.getSystemService(NotificationManager::class.java)
-        if (enabled) makeChannel(manager) else manager.cancel(EVENT_ID)
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+        if (enabled && manager != null) makeChannel(manager) else manager?.cancel(EVENT_ID)
         prefs(context).edit().putBoolean("enabled", enabled).apply()
     }
     private fun makeChannel(manager: NotificationManager) = manager.createNotificationChannel(
         NotificationChannel(CHANNEL, "College notice updates", NotificationManager.IMPORTANCE_DEFAULT)
     )
     fun canPost(context: Context): Boolean {
-        val manager = context.getSystemService(NotificationManager::class.java)
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return false
         return (Build.VERSION.SDK_INT < 33 || context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) &&
             manager.areNotificationsEnabled() && manager.getNotificationChannel(CHANNEL)?.importance != NotificationManager.IMPORTANCE_NONE
     }
     fun post(context: Context, count: Int) {
         if (count < 1 || !enabled(context) || !canPost(context)) return
-        val manager = context.getSystemService(NotificationManager::class.java)
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
         makeChannel(manager)
         val open = PendingIntent.getActivity(context, EVENT_ID,
             Intent(context, MainActivity::class.java).apply { flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP },

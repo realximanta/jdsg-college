@@ -38,8 +38,6 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.7'
       - name: Build and verify the signed tagged app
         shell: bash
         working-directory: app
@@ -61,7 +59,7 @@ jobs:
           printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$KEYSTORE_PATH"
           unset KEYSTORE_BASE64
           test -s "$KEYSTORE_PATH"
-          gradle --no-daemon :app:lintRelease :app:testReleaseUnitTest :app:assembleRelease
+          ./gradlew --no-daemon :app:lintRelease :app:testReleaseUnitTest :app:assembleRelease
           apk=app/build/outputs/apk/release/app-release.apk
           test -s "$apk"
           "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose "$apk"

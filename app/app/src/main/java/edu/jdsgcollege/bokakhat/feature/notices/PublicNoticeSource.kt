@@ -1,6 +1,5 @@
 package edu.jdsgcollege.bokakhat.feature.notices
 
-import android.text.Html
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
@@ -46,18 +45,18 @@ internal class PublicNoticeSource(
                 val id = raw.optString("id").toLongOrNull()?.takeIf { it > 0 }?.toString() ?: continue
                 val url = officialNoticeUrl(raw.optString(if (worker) "url" else "link")) ?: continue
                 val title = if (worker) raw.optString("title") else raw.optJSONObject("title")?.optString("rendered").orEmpty()
-                val label = if (worker) title else Html.fromHtml(title, Html.FROM_HTML_MODE_COMPACT).toString()
+                val label = if (worker) title else plainWordPressTitle(title)
                 val plain = label.replace(Regex("\\s+"), " ").trim().take(256)
                 if (plain.isBlank()) continue
                 val published = runCatching {
                     if (worker) Instant.parse(raw.getString("date"))
-                    else LocalDateTime.parse(raw.getString("date_gmt")).toInstant(ZoneOffset.UTC)
-                }.getOrNull()?.toString().orEmpty()
+                    else LocalDateTime.parse(raw.getString("date_gmt").removeSuffix("Z")).toInstant(ZoneOffset.UTC)
+                }.getOrNull()?.toString() ?: continue
                 val category = raw.optString("category").takeIf { worker && it in setOf("Exams", "Admissions", "General") } ?: noticeCategory(plain)
                 // Titles/links/dates only. Don't harvest or persist article bodies, attachments, or lists of people.
                 add(Notice(id, plain, category, "Open the original notice on the college website.", url, published))
             }
-        }.distinctBy { it.id }
+        }.distinctBy { it.id }.sortedByDescending { Instant.parse(it.publishedAt) }
         if (input.length() != 0 && result.isEmpty()) throw IOException("No usable notice metadata")
         return result
     }
@@ -88,5 +87,20 @@ private fun readPublicJson(address: String): String {
         return bytes.toString(Charsets.UTF_8.name())
     } finally {
         connection.disconnect()
+    }
+}
+
+// Titles are rendered as plain Compose text. Decode common WordPress escapes without loading HTML,
+// images, article bodies, or a WebView. Keep unknown named entities verbatim.
+private val titleEntities = mapOf("amp" to "&", "quot" to "\"", "apos" to "'", "lt" to "<", "gt" to ">",
+    "nbsp" to " ", "ndash" to "–", "mdash" to "—", "lsquo" to "‘", "rsquo" to "’", "ldquo" to "“", "rdquo" to "”", "hellip" to "…")
+private val titleEntityPattern = Regex("""&(#(?:[xX][0-9a-fA-F]+|[0-9]+)|[A-Za-z]+);""")
+private fun plainWordPressTitle(raw: String): String = titleEntityPattern.replace(raw.take(3000).replace(Regex("<[^>]*>"), " ")) { match ->
+    val name = match.groupValues[1]
+    if (!name.startsWith("#")) titleEntities[name] ?: match.value
+    else {
+        val hex = name.startsWith("#x", ignoreCase = true)
+        val cp = name.drop(if (hex) 2 else 1).toIntOrNull(if (hex) 16 else 10)
+        if (cp != null && cp in 32..0x10ffff && cp !in 0xd800..0xdfff) String(Character.toChars(cp)) else ""
     }
 }

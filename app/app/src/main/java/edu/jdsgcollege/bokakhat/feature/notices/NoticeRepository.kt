@@ -27,8 +27,8 @@ internal fun officialNoticeUrl(raw: String): String? {
 }
 
 internal fun noticeCategory(title: String): String = when {
-    Regex("""\b(exam\w*|assessments?|tests?)\b""", RegexOption.IGNORE_CASE).containsMatchIn(title) -> "Exams"
-    Regex("""\b(admissions?|enrol\w*|admit\w*)\b""", RegexOption.IGNORE_CASE).containsMatchIn(title) -> "Admissions"
+    Regex("""\b(admissions?|enrolment|enrollment)\b""", RegexOption.IGNORE_CASE).containsMatchIn(title) -> "Admissions"
+    Regex("""\b(exams?|examinations?|results?)\b""", RegexOption.IGNORE_CASE).containsMatchIn(title) -> "Exams"
     else -> "General"
 }
 

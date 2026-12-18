@@ -16,6 +16,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import edu.jdsgcollege.bokakhat.BuildConfig
@@ -52,7 +54,7 @@ internal fun Settings(theme: String, onTheme: (String) -> Unit) = ScrollPage {
             Text("Notify on this device when refreshing the feed finds new notices. This is not a background push service.")
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Notify on refresh", Modifier.weight(1f))
-                Switch(checked = alerts && !blocked, modifier = Modifier.testTag("notice-alerts"), onCheckedChange = { on ->
+                Switch(checked = alerts && !blocked, modifier = Modifier.testTag("notice-alerts").semantics { contentDescription = "Notify on refresh" }, onCheckedChange = { on ->
                     if (!on || NoticeAlerts.canPost(context)) {
                         NoticeAlerts.setEnabled(context, on)
                         alerts = on; blocked = false
@@ -70,10 +72,8 @@ internal fun Settings(theme: String, onTheme: (String) -> Unit) = ScrollPage {
             }
         }
     }
-    Text("Version " + BuildConfig.VERSION_NAME, style = MaterialTheme.typography.labelMedium)
-}
     HorizontalDivider()
     Section("On this device", "Theme, saved notices and your class routine stay on this phone. You can remove bookmarks and classes individually in their screens.")
     Section("Account privacy", "Browsing does not require an account. Signing in sends a Google ID token to the configured companion server. Saving a profile submits the fields you choose to share.")
-    Text("JDSG College · Independent campus companion", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text("Version " + BuildConfig.VERSION_NAME + " · Independent campus companion", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
