@@ -1,38 +1,16 @@
 <!DOCTYPE html>
-<html lang="en" class="scroll-smooth">
+<html lang="en" >
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>JDSG College</title>
-    <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Google Fonts -->
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600&family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
-    <!-- Animate On Scroll -->
-    <link href="https://unpkg.com/aos@2.3.1/dist/aos.css" rel="stylesheet">
     <!-- Google Sign-In -->
     <script src="https://accounts.google.com/gsi/client" async defer></script>
-    
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    colors: {
-                        institutional: '#1E3A8A',
-                        tealaccent: '#0284C7',
-                    },
-                    fontFamily: {
-                        sans: ['Inter', 'sans-serif'],
-                        serif: ['Playfair Display', 'serif'],
-                    }
-                }
-            }
-        }
-    </script>
+    <link rel="stylesheet" href="portal.css">
 </head>
 <body class="bg-slate-50 text-slate-800 antialiased overflow-x-hidden">
 
-    <!-- Navigation -->
+    <a href="#content" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[60] focus:bg-white focus:p-3">Skip to content</a>
     <nav class="bg-white/80 backdrop-blur-md fixed w-full z-50 shadow-sm">
         <div class="max-w-6xl mx-auto px-4 py-4 flex justify-between items-center">
             <h1 class="text-2xl font-serif font-bold text-institutional">JDSG College</h1>
@@ -44,20 +22,21 @@
     </nav>
 
     <!-- Hero Section -->
-    <main class="pt-24 pb-12 px-4">
-        <div class="max-w-4xl mx-auto text-center" data-aos="fade-up" data-aos-duration="1000">
+    <main id="content" class="pt-24 pb-12 px-4">
+        <div class="max-w-4xl mx-auto text-center"  data-aos-duration="1000">
             <h2 class="text-5xl md:text-7xl font-extrabold text-institutional mb-6 tracking-tight">
                 Learn • Grow • Achieve
             </h2>
             <p class="text-lg md:text-xl text-slate-600 mb-10 max-w-2xl mx-auto leading-relaxed">
-                The official digital portal for Jogananda Deva Satradharikar Goswami (JDSG) College, Bokakhat. 
-                Access notifications, manage your profile, and stay connected.
+                An independent, student-built companion for JDSG College, Bokakhat. This is not an official college service.
+                Read <a href="https://jdsgcollege.edu.in/category/notifications/" class="underline">official college notices</a> without signing in, or use your portal account.
             </p>
 
             <!-- The Auth Section -->
             <div id="auth-container" class="bg-white p-8 rounded-2xl shadow-xl max-w-md mx-auto transition-all duration-500">
                 <div id="google-login-section">
                     <h3 class="text-2xl font-semibold mb-6">Welcome</h3>
+                    <p id="login-status" role="status" aria-live="polite"></p>
                     <p class="text-slate-500 mb-6 text-sm">Sign in with your Google account to continue.</p>
                     <!-- Google Sign In Button -->
                     <div id="g_id_onload"
@@ -80,29 +59,30 @@
                     <h3 class="text-2xl font-semibold mb-2">Complete Profile</h3>
                     <p id="signup-email" class="text-sm text-tealaccent mb-6 font-medium"></p>
                     
+                    <p id="signup-status" role="status" aria-live="polite"></p>
                     <form id="signup-form" class="space-y-4">
                         <div>
-                            <label class="block text-sm font-medium text-slate-700 mb-1">Full Name*</label>
-                            <input type="text" id="full_name" required class="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-institutional outline-none transition">
+                            <label for="full_name" class="block text-sm font-medium text-slate-700 mb-1">Full Name*</label>
+                            <input type="text" id="full_name" autocomplete="name" maxlength="120" required class="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-institutional outline-none transition">
                         </div>
                         
                         <div class="flex space-x-4">
                             <div class="flex-1">
-                                <label class="block text-sm font-medium text-slate-700 mb-1">Role*</label>
+                                <label for="role" class="block text-sm font-medium text-slate-700 mb-1">Role*</label>
                                 <select id="role" class="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-institutional outline-none bg-white">
                                     <option value="student">Student</option>
                                     <option value="teacher">Teacher</option>
                                 </select>
                             </div>
                             <div class="flex-1">
-                                <label class="block text-sm font-medium text-slate-700 mb-1">Phone*</label>
-                                <input type="tel" id="phone" maxlength="10" required class="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-institutional outline-none transition">
+                                <label for="phone" class="block text-sm font-medium text-slate-700 mb-1">Phone*</label>
+                                <input type="tel" id="phone" autocomplete="tel-national" inputmode="numeric" pattern="[0-9]{10}" maxlength="10" required class="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-institutional outline-none transition">
                             </div>
                         </div>
 
                         <div>
-                            <label class="block text-sm font-medium text-slate-700 mb-1">Profile Picture*</label>
-                            <input type="file" id="avatar" accept="image/*" required class="w-full px-4 py-2 border rounded-lg text-sm file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-institutional file:text-white hover:file:bg-blue-900 transition">
+                            <label for="avatar" class="block text-sm font-medium text-slate-700 mb-1">Profile picture (optional, WebP under 1 MB)</label>
+                            <input type="file" id="avatar" accept="image/webp" class="w-full px-4 py-2 border rounded-lg text-sm file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-institutional file:text-white hover:file:bg-blue-900 transition">
                         </div>
 
                         <button type="submit" class="w-full bg-institutional text-white py-3 rounded-lg font-semibold hover:bg-blue-900 transition mt-4">
@@ -115,12 +95,11 @@
     </main>
 
     <!-- College Image -->
-    <section class="max-w-6xl mx-auto px-4 py-12" data-aos="fade-up">
+    <section class="max-w-6xl mx-auto px-4 py-12" >
         <img src="https://jdsgcollege.edu.in/wp-content/uploads/2025/01/1-2.jpg" alt="JDSG Campus" class="w-full h-96 object-cover rounded-2xl shadow-2xl">
     </section>
 
     <!-- Scripts -->
-    <script src="https://unpkg.com/aos@2.3.1/dist/aos.js"></script>
     <script src="app.js"></script>
 </body>
 </html>

@@ -24,7 +24,7 @@ adb pull "$remote/." "$out/screenshots/" || true
 test "$instrument_status" -eq 0
 grep -Eq 'OK \([3-9][0-9]* tests?\)|OK \([1-9][0-9]+ tests?\)' "$out/instrumentation.txt"
 if grep -Eq 'FAILURES!!!|INSTRUMENTATION_FAILED|INSTRUMENTATION_ABORTED' "$out/instrumentation.txt"; then exit 1; fi
-for name in 01-home 02-notices 03-notices-demo 04-notice-detail 05-campus 06-about 07-account 08-auth 09-student-profile 10-teacher-profile 11-settings 12-home-dark; do
+for name in 01-home 02-notices 03-notice-detail 04-campus 05-routine 06-rooms 07-about 08-account 09-sign-in 10-profile-requirements 11-settings 12-home-dark; do
   if [[ ! -s "$out/screenshots/$name.png" ]]; then
     adb exec-out run-as "$pkg" cat "$remote/$name.png" > "$out/screenshots/$name.png"
   fi

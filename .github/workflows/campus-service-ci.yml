@@ -1,0 +1,30 @@
+name: Campus services verification
+on:
+  pull_request:
+    paths:
+      - 'worker/**'
+      - 'backend/public/**'
+      - 'backend/tests/**'
+      - '.github/workflows/campus-service-ci.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: campus-services-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  service:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Exercise the Worker and apply its schema to local SQLite
+        working-directory: worker
+        run: node --test
+      - name: Run the public portal tests
+        run: node --test backend/tests/portal.test.cjs

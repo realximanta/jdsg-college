@@ -1,94 +1,112 @@
-const API_BASE = "https://api.jdsgcollege.dpdns.org";
-AOS.init();
+'use strict';
 
-// 1. Auth Guard & Load User Data
-const token = localStorage.getItem("jdsg_token");
-const userStr = localStorage.getItem("jdsg_user");
-
-if (!token || !userStr) {
-    window.location.href = "index.html";
-} else {
-    const user = JSON.parse(userStr);
-    
-    // Populate Profile
-    document.getElementById("profile-name").innerText = user.full_name || "User";
-    document.getElementById("profile-role").innerText = user.role || "Student";
-    document.getElementById("profile-phone").innerText = user.phone || "-";
-    
-    // Update Avatar with fallback
-    const avatarUrl = user.profile_pic_url 
-        ? user.profile_pic_url 
-        : `https://ui-avatars.com/api/?name=${encodeURIComponent(user.full_name || "User")}&background=1E3A8A&color=fff`;
-    document.getElementById("profile-img").src = avatarUrl;
-
-    // Role-Specific Details
-    if (user.role === "student") {
-        document.getElementById("detail-label-1").innerText = "Class";
-        document.getElementById("detail-val-1").innerText = user.class_name || "N/A";
-        document.getElementById("detail-label-2").innerText = "Semester";
-        document.getElementById("detail-val-2").innerText = user.semester || "N/A";
-    } else {
-        document.getElementById("detail-label-1").innerText = "Department";
-        document.getElementById("detail-val-1").innerText = user.department || "N/A";
-        document.getElementById("detail-label-2").innerText = "Designation";
-        document.getElementById("detail-val-2").innerText = user.designation || "N/A";
-    }
-}
-
-// 2. Fetch Notifications
-async function fetchNotifications() {
-    const loading = document.getElementById("notif-loading");
-    const error = document.getElementById("notif-error");
-    const list = document.getElementById("notif-list");
-
-    loading.classList.remove("hidden");
-    error.classList.add("hidden");
-    list.classList.add("hidden");
-
+const collegeHosts = new Set(['jdsgcollege.edu.in', 'www.jdsgcollege.edu.in']);
+function approvedUrl(value, hosts) {
+    if (typeof value !== 'string') return null;
     try {
-        const res = await fetch(`${API_BASE}/api/notifications`);
-        if (!res.ok) throw new Error("Server error");
-        
-        const notifications = await res.json();
-        
-        loading.classList.add("hidden");
-        
-        if (notifications.length === 0) {
-            list.innerHTML = `<p class="text-slate-500 text-center py-8">No new notifications.</p>`;
-            list.classList.remove("hidden");
-            return;
+        const url = new URL(value);
+        return url.protocol === 'https:' && !url.username && !url.password && !url.port && hosts.has(url.hostname)
+            ? url.href : null;
+    } catch { return null; }
+}
+
+function renderNotices(list, notices, doc = document) {
+    if (!Array.isArray(notices)) throw new TypeError('Invalid feed');
+    const rendered = doc.createDocumentFragment();
+    function element(tag, css, text) {
+        const node = doc.createElement(tag);
+        node.className = css;
+        if (typeof text === 'string') node.textContent = text;
+        return node;
+    }
+    let count = 0;
+    for (const notice of notices) {
+        if (typeof notice?.title !== 'string' || !notice.title.trim()) continue;
+        const url = approvedUrl(notice.url, collegeHosts);
+        if (!url) continue;
+        const item = element('article', 'notice-card');
+        const title = element('h3', '', notice.title);
+        const link = element('a', '', 'Read full notice');
+        link.href = url;
+        link.setAttribute('aria-label', 'Read notice: ' + notice.title);
+        item.append(title);
+        if (typeof notice.date === 'string' && notice.date.trim()) item.append(element('p', '', notice.date));
+        item.append(link);
+        rendered.append(item);
+        count++;
+    }
+    if (notices.length && !count) throw new TypeError('No readable notices');
+    if (!count) rendered.append(element('p', '', 'No notices are currently listed.'));
+    list.replaceChildren(rendered);
+}
+
+function logout() {
+    for (const store of [localStorage, sessionStorage]) {
+        for (const key of ['jdsg_user', 'jdsg_token', 'jdsg_message']) store.removeItem(key);
+    }
+    window.location.replace('index.html');
+}
+async function loadProfile(token) {
+    const get = id => document.getElementById(id);
+    try {
+        const response = await fetch('/api/users/me', { headers: { Authorization: 'Bearer ' + token }, cache: 'no-store' });
+        if (response.status === 401 || response.status === 403) { logout(); return; }
+        if (!response.ok) throw new Error();
+        const user = await response.json();
+        if (!user || typeof user.email !== 'string') throw new Error();
+        get('profile-name').textContent = user.full_name || 'Your profile';
+        get('profile-role').textContent = user.role || 'Not specified';
+        get('profile-phone').textContent = user.phone || 'Not provided';
+        const teacher = user.role === 'teacher';
+        get('detail-label-1').textContent = teacher ? 'Department' : 'Class';
+        get('detail-val-1').textContent = (teacher ? user.department : user.class) || 'Not provided';
+        get('detail-label-2').textContent = teacher ? 'Designation' : 'Semester';
+        get('detail-val-2').textContent = (teacher ? user.designation : user.semester) || 'Not provided';
+        const avatar = approvedUrl(user.profile_pic_url, new Set(['cdn.jdsgcollege.dpdns.org', window.location.hostname]));
+        if (avatar) {
+            const image = get('profile-img');
+            image.addEventListener('error', () => { image.src = 'profile-placeholder.svg'; }, {once:true});
+            image.src = avatar;
         }
-
-        // Render Cards
-        list.innerHTML = notifications.map((n, index) => `
-            <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-100 hover:shadow-md transition duration-300" data-aos="fade-up" data-aos-delay="${index * 100}">
-                <div class="flex justify-between items-start mb-2">
-                    <span class="text-xs font-bold text-tealaccent uppercase tracking-wider bg-tealaccent/10 px-2 py-1 rounded">Notice</span>
-                    <span class="text-xs text-slate-400 font-medium">${n.date}</span>
-                </div>
-                <h3 class="text-lg font-bold text-slate-800 mb-4 leading-tight">${n.title}</h3>
-                <a href="${n.url}" target="_blank" class="inline-flex items-center text-institutional font-semibold hover:text-blue-900 text-sm">
-                    Read Full Notice 
-                    <svg class="w-4 h-4 ml-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"></path></svg>
-                </a>
-            </div>
-        `).join('');
-
-        list.classList.remove("hidden");
-
-    } catch (err) {
-        console.error(err);
-        loading.classList.add("hidden");
-        error.classList.remove("hidden");
+    } catch {
+        get('profile-name').textContent = 'Your profile';
+        get('profile-status').textContent = 'Could not load your profile. Reload the page to try again.';
     }
 }
-
-// 3. Logout
-function logout() {
-    localStorage.removeItem("jdsg_token");
-    localStorage.removeItem("jdsg_user");
-    window.location.href = "index.html";
+async function fetchNotifications() {
+    const loading = document.getElementById('notif-loading');
+    const error = document.getElementById('notif-error');
+    const list = document.getElementById('notif-list');
+    loading.classList.remove('hidden');
+    error.classList.add('hidden');
+    list.classList.add('hidden');
+    try {
+        const response = await fetch('/api/notifications');
+        if (!response.ok) throw new Error();
+        renderNotices(list, await response.json());
+        list.classList.remove('hidden');
+    } catch {
+        error.classList.remove('hidden');
+    } finally { loading.classList.add('hidden'); }
 }
 
-// Initialize
-fetchNotifications();
+function startDashboard() {
+    // Migrate existing sessions without reading or re-saving a cached profile.
+    const token = sessionStorage.getItem('jdsg_token') || localStorage.getItem('jdsg_token');
+    localStorage.removeItem('jdsg_user');
+    localStorage.removeItem('jdsg_token');
+    if (!token) { logout(); return; }
+    sessionStorage.setItem('jdsg_token', token);
+    const welcome = sessionStorage.getItem('jdsg_message');
+    if (welcome) document.getElementById('profile-status').textContent = welcome;
+    sessionStorage.removeItem('jdsg_message');
+    loadProfile(token);
+    fetchNotifications();
+}
+if (typeof document !== 'undefined') startDashboard();
+if (typeof module !== 'undefined') module.exports = {approvedUrl, renderNotices};
+// Some browsers restore a signed-out page from the back/forward cache without
+// re-running scripts. Revalidate the tab's session before showing it again.
+if (typeof window !== 'undefined') window.addEventListener('pageshow', event => {
+    if (event.persisted) window.location.reload();
+});

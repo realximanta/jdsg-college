@@ -1,0 +1,15 @@
+{
+  // Copy to wrangler.jsonc and use separate staging resources first. Nothing deploys on commit.
+  "name": "jdsg-campus-companion-v3",
+  "main": "src/index.js",
+  "compatibility_date": "2026-01-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "vars": { "GOOGLE_CLIENT_ID": "" },
+  "d1_databases": [{ "binding": "DB", "database_name": "jdsg-v3-staging", "database_id": "REPLACE_WITH_NEW_D1_ID", "migrations_dir": "migrations" }],
+  "kv_namespaces": [{ "binding": "NOTICES", "id": "REPLACE_WITH_NEW_KV_ID" }],
+  "r2_buckets": [{ "binding": "AVATARS", "bucket_name": "jdsg-v3-private-avatars-staging" }],
+  "ratelimits": [{ "name": "AUTH_LIMITER", "namespace_id": "1001", "simple": { "limit": 30, "period": 60 } }],
+  "triggers": { "crons": ["*/30 * * * *"] },
+  "observability": { "enabled": false }
+}

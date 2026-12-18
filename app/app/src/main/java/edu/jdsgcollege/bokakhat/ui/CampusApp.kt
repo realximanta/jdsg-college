@@ -64,6 +64,9 @@ fun CampusApp() {
     val preferences = remember { AppearanceRepository(context) }
     var theme by remember { mutableStateOf(preferences.read()) }
     val noticeModel: NoticeViewModel = viewModel()
+    val accountModel: AccountViewModel = viewModel()
+    var requestedNotice by rememberSaveable { mutableStateOf<String?>(null) }
+    var routineReturn by rememberSaveable { mutableStateOf(Page.Campus.name) }
     var page by rememberSaveable { mutableStateOf(Page.Home.name) }
     val current = Page.valueOf(page)
     val stateHolder = rememberSaveableStateHolder()
@@ -81,12 +84,15 @@ fun CampusApp() {
     val snackbar = remember { SnackbarHostState() }
     var message by remember { mutableStateOf<String?>(null) }
     val uri = LocalUriHandler.current
-    val openSite: () -> Unit = {
-        try { uri.openUri(Website) } catch (_: Exception) { message = "No browser is available." }
+    val openUrl: (String) -> Unit = { value ->
+        val safe = collegeLink(value)
+        if (safe == null) message = "This link is not on the college website."
+        else try { uri.openUri(safe) } catch (_: Exception) { message = "No browser is available." }
     }
     val navigate: (Page) -> Unit = { destination ->
         if (destination == Page.Settings && current != Page.Settings) settingsReturn = current.name
         if (destination == Page.About && current != Page.About) aboutReturn = current.name
+        if (destination == Page.Routine && current != Page.Routine) routineReturn = current.name
         page = destination.name
     }
     val goBack: () -> Unit = {
@@ -94,6 +100,8 @@ fun CampusApp() {
             Page.Profile, Page.Welcome -> Page.Account.name
             Page.Settings -> settingsReturn
             Page.About -> aboutReturn
+            Page.Routine -> routineReturn
+            Page.Rooms -> Page.Campus.name
             else -> Page.Home.name
         }
     }
@@ -157,21 +165,28 @@ fun CampusApp() {
             ) { destination ->
                 stateHolder.SaveableStateProvider(destination.name) {
                 when (destination) {
-                    Page.Home -> Home(navigate, openSite)
-                    Page.Notices -> Notices(openSite, noticeModel)
-                    Page.Campus -> Campus(navigate, openSite)
-                    Page.Account -> Account(navigate)
-                    Page.Welcome -> Welcome { message = "Google sign-in will be connected in milestone 2. No account was created." }
+                    Page.Home -> Home(noticeModel, navigate) { saved, id ->
+                        noticeModel.onlySaved = saved
+                        noticeModel.category = "All"
+                        noticeModel.query = ""
+                        requestedNotice = id
+                        navigate(Page.Notices)
+                    }
+                    Page.Notices -> Notices(openUrl, noticeModel, requestedNotice) { requestedNotice = null }
+                    Page.Campus -> Campus(navigate, openUrl)
+                    Page.Routine -> RoutineScreen(false) { }
+                    Page.Rooms -> RoutineScreen(true) { navigate(Page.Routine) }
+                    Page.Account -> Account(navigate, accountModel)
+                    Page.Welcome -> Welcome(accountModel) { navigate(Page.Account) }
                     Page.Settings -> Settings(theme) {
                         theme = it
                         preferences.write(it)
                     }
-                    Page.Profile -> Profile { message = "Preview only. Profile data was not uploaded or saved." }
-                    Page.About -> About(openSite)
+                    Page.Profile -> Profile(accountModel)
+                    Page.About -> About { openUrl(Website) }
                 }
                 }
             }
         }
     }
 }
-
