@@ -68,8 +68,12 @@ internal fun Section(title: String, subtitle: String? = null) {
 }
 
 @Composable
-internal fun Tile(title: String, subtitle: String, icon: ImageVector, onClick: () -> Unit) {
-    Card(onClick = onClick, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp),
+internal fun Tile(title: String, subtitle: String, icon: ImageVector, onClick: () -> Unit) =
+    Tile(title, subtitle, icon, Modifier, onClick)
+
+@Composable
+internal fun Tile(title: String, subtitle: String, icon: ImageVector, modifier: Modifier, onClick: () -> Unit) {
+    Card(onClick = onClick, modifier = modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -97,4 +101,3 @@ internal fun EmptyPanel(icon: ImageVector, title: String, body: String, action: 
         }
     }
 }
-

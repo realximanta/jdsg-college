@@ -1,3 +1,4 @@
+import java.net.URI
 import java.util.Properties
 
 plugins {
@@ -12,6 +13,18 @@ val localProperties = Properties().apply {
 fun config(name: String): String? = System.getenv(name)?.takeIf { it.isNotBlank() }
     ?: localProperties.getProperty(name)?.takeIf { it.isNotBlank() }
 
+// These values are public client configuration. Signing keys and OAuth client secrets never belong in the APK.
+val apiBase = config("JDSG_API_BASE_URL").orEmpty().trim().trimEnd('/')
+if (apiBase.isNotEmpty()) {
+    val uri = URI(apiBase)
+    require(uri.scheme == "https" && uri.host != null && uri.userInfo == null && uri.rawPath.orEmpty().isEmpty()
+        && uri.rawQuery == null && uri.rawFragment == null) { "JDSG_API_BASE_URL must be an HTTPS origin." }
+}
+val webClient = config("WEB_CLIENT_ID").orEmpty().trim()
+require(webClient.isEmpty() || Regex("[A-Za-z0-9_-]+\\.apps\\.googleusercontent\\.com").matches(webClient)) {
+    "WEB_CLIENT_ID must be a Google OAuth web client ID, not a secret."
+}
+
 android {
     namespace = "edu.jdsgcollege.bokakhat"
     compileSdk = 34
@@ -19,6 +32,8 @@ android {
         applicationId = "in.edu.jdsgcollege.bokakhat"
         minSdk = 26
         targetSdk = 34
+        buildConfigField("String", "API_BASE_URL", "\"$apiBase\"")
+        buildConfigField("String", "WEB_CLIENT_ID", "\"$webClient\"")
         versionCode = 11
         versionName = "3.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -45,10 +60,13 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
-    buildFeatures { compose = true }
+    buildFeatures { compose = true; buildConfig = true }
 }
 
 dependencies {
+    implementation("androidx.credentials:credentials:1.3.0")
+    implementation("androidx.credentials:credentials-play-services-auth:1.3.0")
+    implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.3")
