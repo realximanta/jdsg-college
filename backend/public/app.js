@@ -1,114 +1,93 @@
-const API_BASE = "https://api.jdsgcollege.dpdns.org";
-let tempToken = "";
-let tempEmail = "";
-let tempName = "";
+'use strict';
 
-AOS.init();
+// The Go server serves this page and the legacy API on the same origin.
+// Never send a Google ID token from a staging portal to a production host.
+const byId = id => document.getElementById(id);
+let signupToken = '';
+let signingIn = false;
+function finishLogin(token, message = '') {
+    sessionStorage.setItem('jdsg_token', token);
+    if (message) sessionStorage.setItem('jdsg_message', message);
+    localStorage.removeItem('jdsg_token');
+    localStorage.removeItem('jdsg_user');
+    window.location.assign('dashboard.html');
+}
 
-// 1. Handle Google Login Response
 async function handleCredentialResponse(response) {
-    const idToken = response.credential;
-    const btnSection = document.getElementById('google-login-section');
-    
-    // Show loading state
-    btnSection.innerHTML = `<p class="text-institutional font-semibold animate-pulse">Verifying with server...</p>`;
-
+    if (signingIn || typeof response?.credential !== 'string') return;
+    signingIn = true;
+    const status = byId('login-status');
+    status.textContent = 'Checking your sign-in…';
     try {
-        const res = await fetch(`${API_BASE}/api/auth/google`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ id_token: idToken })
+        const res = await fetch('/api/auth/google', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id_token: response.credential }), cache: 'no-store'
         });
-
-        if (!res.ok) throw new Error("Server rejected token");
-        
+        if (!res.ok) throw new Error();
         const data = await res.json();
-
-        if (data.exists === true) {
-            // Existing user, save token and redirect
-            localStorage.setItem("jdsg_token", data.token);
-            localStorage.setItem("jdsg_user", JSON.stringify(data.user));
-            window.location.href = "dashboard.html";
+        if (typeof data.token !== 'string' || !data.token.trim()) throw new Error();
+        // The legacy service returns {token,user} on success and
+        // {exists:false,email,name,token} for a first sign-in.
+        if (data.user && typeof data.user.email === 'string') {
+            finishLogin(data.token);
+        } else if (data.exists === false && typeof data.email === 'string') {
+            signupToken = data.token;
+            byId('google-login-section').classList.add('hidden');
+            byId('signup-section').classList.remove('hidden');
+            byId('signup-email').textContent = data.email;
+            byId('full_name').value = typeof data.name === 'string' ? data.name : '';
+            byId('full_name').focus();
         } else {
-            // New user, show signup form
-            tempToken = data.token;
-            tempEmail = data.email;
-            tempName = data.name;
-            
-            document.getElementById('google-login-section').classList.add('hidden');
-            document.getElementById('signup-section').classList.remove('hidden');
-            document.getElementById('signup-email').innerText = data.email;
-            document.getElementById('full_name').value = data.name;
+            throw new Error();
         }
-    } catch (error) {
-        console.error(error);
-        btnSection.innerHTML = `<p class="text-red-500">Connection failed. Backend might be waking up. Please try again.</p>`;
+    } catch {
+        status.textContent = 'Sign-in was not completed. Check your connection and try the Google button again.';
+    } finally {
+        signingIn = false;
     }
 }
 
-// 2. Handle Signup Form Submission
-document.getElementById('signup-form').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    
-    const submitBtn = e.target.querySelector('button[type="submit"]');
-    submitBtn.innerText = "Processing...";
-    submitBtn.disabled = true;
-
-    const fullName = document.getElementById('full_name').value;
-    const role = document.getElementById('role').value;
-    const phone = document.getElementById('phone').value;
-    const file = document.getElementById('avatar').files[0];
-
-    if (phone.length !== 10) {
-        alert("Phone number must be 10 digits");
-        submitBtn.innerText = "Complete Sign Up";
-        submitBtn.disabled = false;
+document.getElementById('signup-form').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const button = event.target.querySelector('button[type="submit"]');
+    if (button.disabled || !signupToken) return;
+    const status = byId('signup-status');
+    const fullName = byId('full_name').value.trim();
+    const role = byId('role').value;
+    const phone = byId('phone').value;
+    const file = byId('avatar').files[0];
+    if (!fullName || !['student', 'teacher'].includes(role) || !/^\d{10}$/.test(phone)) {
+        status.textContent = 'Enter your name, role and ten-digit phone number.';
         return;
     }
-
-    try {
-        // Step 1: Create User Profile (JSON)
-        const userPayload = {
-            id: "", email: tempEmail, full_name: fullName, role: role,
-            phone: phone, profile_pic_url: "", 
-            class_name: role === 'student' ? "B.A." : null, // Simplified for web
-            department: role === 'teacher' ? "General" : null
-        };
-
-        const profileRes = await fetch(`${API_BASE}/api/users/me`, {
-            method: 'PUT',
-            headers: { 
-                'Content-Type': 'application/json',
-                'Authorization': `Bearer ${tempToken}` 
-            },
-            body: JSON.stringify(userPayload)
-        });
-
-        if (!profileRes.ok) throw new Error("Failed to create profile");
-
-        // Step 2: Upload Avatar
-        const formData = new FormData();
-        formData.append("avatar", file);
-
-        const avatarRes = await fetch(`${API_BASE}/api/users/me/avatar`, {
-            method: 'POST',
-            headers: { 'Authorization': `Bearer ${tempToken}` },
-            body: formData
-        });
-
-        if (!avatarRes.ok) throw new Error("Failed to upload image");
-        
-        const finalUser = await avatarRes.json();
-        
-        // Save and redirect
-        localStorage.setItem("jdsg_token", tempToken);
-        localStorage.setItem("jdsg_user", JSON.stringify(finalUser));
-        window.location.href = "dashboard.html";
-
-    } catch (error) {
-        console.error(error);
-        alert("Error creating profile. Please check your connection.");
-        submitBtn.innerText = "Complete Sign Up";
-        submitBtn.disabled = false;
+    if (file && (file.type !== 'image/webp' || file.size < 1 || file.size > 1000000)) {
+        status.textContent = 'Choose a WebP picture no larger than 1 MB, or leave the picture empty.';
+        return;
     }
+    button.disabled = true;
+    status.textContent = 'Saving your profile…';
+    const authorization = 'Bearer ' + signupToken;
+    try {
+        const res = await fetch('/api/users/me', {
+            method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: authorization },
+            body: JSON.stringify({ full_name: fullName, role, phone }), cache: 'no-store'
+        });
+        if (!res.ok) throw new Error();
+        let message = '';
+        if (file) {
+            const data = new FormData();
+            data.append('avatar', file);
+            try {
+                const uploaded = await fetch('/api/users/me/avatar', {
+                    method: 'POST', headers: { Authorization: authorization }, body: data
+                });
+                if (!uploaded.ok) throw new Error();
+            } catch {
+                message = 'Your profile was saved. Your picture could not be uploaded.';
+            }
+        }
+        finishLogin(signupToken, message);
+    } catch {
+        status.textContent = 'Your profile could not be saved. Check your connection and try again.';
+    } finally { button.disabled = false; }
 });

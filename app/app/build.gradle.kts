@@ -1,3 +1,4 @@
+import java.net.URI
 import java.util.Properties
 
 plugins {
@@ -6,94 +7,82 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
-val localProperties = Properties()
-val localPropertiesFile = rootProject.file("local.properties")
-if (localPropertiesFile.exists()) {
-    localPropertiesFile.inputStream().use { localProperties.load(it) }
+val localProperties = Properties().apply {
+    rootProject.file("local.properties").takeIf { it.isFile }?.inputStream()?.use { load(it) }
 }
+fun config(name: String): String? = System.getenv(name)?.takeIf { it.isNotBlank() }
+    ?: localProperties.getProperty(name)?.takeIf { it.isNotBlank() }
 
-val webClientId = System.getenv("WEB_CLIENT_ID") 
-    ?: localProperties.getProperty("WEB_CLIENT_ID") 
-    ?: "YOUR_WEB_CLIENT_ID.apps.googleusercontent.com"
-
-val keystorePath = System.getenv("KEYSTORE_PATH") ?: localProperties.getProperty("KEYSTORE_PATH")
-val keystorePassword = System.getenv("KEYSTORE_PASSWORD") ?: localProperties.getProperty("KEYSTORE_PASSWORD")
-val keyAlias = System.getenv("KEY_ALIAS") ?: localProperties.getProperty("KEY_ALIAS")
-val keyPassword = System.getenv("KEY_PASSWORD") ?: localProperties.getProperty("KEY_PASSWORD")
+// These values are public client configuration. Signing keys and OAuth client secrets never belong in the APK.
+val apiBase = config("JDSG_API_BASE_URL").orEmpty().trim().trimEnd('/')
+if (apiBase.isNotEmpty()) {
+    val uri = URI(apiBase)
+    require(uri.scheme == "https" && uri.host != null && uri.userInfo == null && uri.rawPath.orEmpty().isEmpty()
+        && uri.rawQuery == null && uri.rawFragment == null) { "JDSG_API_BASE_URL must be an HTTPS origin." }
+}
+val webClient = config("WEB_CLIENT_ID").orEmpty().trim()
+require(webClient.isEmpty() || Regex("[A-Za-z0-9_-]+\\.apps\\.googleusercontent\\.com").matches(webClient)) {
+    "WEB_CLIENT_ID must be a Google OAuth web client ID, not a secret."
+}
 
 android {
     namespace = "edu.jdsgcollege.bokakhat"
     compileSdk = 34
-
     defaultConfig {
         applicationId = "in.edu.jdsgcollege.bokakhat"
         minSdk = 26
         targetSdk = 34
-        versionCode = 10
-        versionName = "2.0.3"
-
+        buildConfigField("String", "API_BASE_URL", "\"$apiBase\"")
+        buildConfigField("String", "WEB_CLIENT_ID", "\"$webClient\"")
+        versionCode = 11
+        versionName = "3.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        buildConfigField("String", "WEB_CLIENT_ID", "\"$webClientId\"")
     }
-
+    val signingValues = listOf("KEYSTORE_PATH", "KEYSTORE_PASSWORD", "KEY_ALIAS", "KEY_PASSWORD").associateWith(::config)
+    val hasSigning = signingValues.values.all { it != null }
     signingConfigs {
-        create("release") {
-            // Only configure if env vars exist (matches working reference code)
-            if (System.getenv("KEYSTORE_PATH") != null) {
-                storeFile = file(System.getenv("KEYSTORE_PATH"))
-                storePassword = System.getenv("KEYSTORE_PASSWORD")
-                keyAlias = System.getenv("KEY_ALIAS")
-                keyPassword = System.getenv("KEY_PASSWORD")
-            }
+        if (hasSigning) create("release") {
+            storeFile = rootProject.file(requireNotNull(signingValues["KEYSTORE_PATH"]))
+            storePassword = signingValues["KEYSTORE_PASSWORD"]
+            keyAlias = signingValues["KEY_ALIAS"]
+            keyPassword = signingValues["KEY_PASSWORD"]
         }
     }
-
     buildTypes {
         release {
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            if (System.getenv("KEYSTORE_PATH") != null) {
-                signingConfig = signingConfigs.getByName("release")
-            }
+            if (hasSigning) signingConfig = signingConfigs.getByName("release")
         }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions {
-        jvmTarget = "17"
-    }
-    buildFeatures {
-        compose = true
-        buildConfig = true
-    }
+    kotlinOptions { jvmTarget = "17" }
+    buildFeatures { compose = true; buildConfig = true }
 }
 
 dependencies {
+    implementation("androidx.credentials:credentials:1.3.0")
+    implementation("androidx.credentials:credentials-play-services-auth:1.3.0")
+    implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.3")
-    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.3")
     implementation(libs.androidx.activity.compose)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.ui)
     implementation(libs.androidx.ui.graphics)
     implementation(libs.androidx.ui.tooling.preview)
     implementation(libs.androidx.material3)
-    implementation(libs.androidx.navigation.compose)
-    implementation("androidx.compose.material:material-icons-extended")
-    implementation(libs.retrofit)
-    implementation(libs.retrofit.gson)
-    implementation(libs.okhttp.logging)
     implementation(libs.coil.compose)
-    implementation(libs.play.services.auth)
-    implementation(libs.androidx.security.crypto)
-    implementation(libs.androidx.datastore.preferences)
-
+    implementation("androidx.compose.material:material-icons-extended")
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(platform(libs.androidx.compose.bom))
+    androidTestImplementation("androidx.compose.ui:ui-test-junit4")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
     debugImplementation(libs.androidx.ui.tooling)
 }
