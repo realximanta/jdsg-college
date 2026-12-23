@@ -73,7 +73,8 @@ class CampusNavigationTest {
         capture("02-notices")
         compose.onNodeWithTag("notice-41001").performClick()
         compose.onNodeWithTag("notice-detail-close").assertExists()
-        compose.onNodeWithText("Open original notice").assertExists()
+        compose.onNodeWithText("Open original notice").assertDoesNotExist()
+        compose.onNodeWithTag("notice-detail").assertIsDisplayed()
         capture("03-notice-detail")
         compose.onNodeWithTag("notice-detail-close").performClick()
         tab("Campus")
@@ -88,9 +89,16 @@ class CampusNavigationTest {
         capture("06-rooms")
         back()
         compose.onNodeWithTag("campus-about").performScrollTo().performClick()
-        compose.onNodeWithText("About this app").assertExists()
+        compose.onNodeWithTag("campus-college-reader").assertIsDisplayed()
         capture("07-about")
         back()
+        compose.onNodeWithTag("campus-admissions").performScrollTo().performClick()
+        compose.onNodeWithTag("campus-admissions-reader").assertIsDisplayed()
+        back()
+        compose.onNodeWithTag("campus-calendar").performScrollTo().performClick()
+        compose.onNodeWithTag("campus-calendar-reader").assertIsDisplayed()
+        back()
+        compose.onNodeWithTag("campus-website").performScrollTo().assertHasClickAction()
         tab("Account")
         compose.onNodeWithText("Browsing as a guest").assertExists()
         capture("08-account")
@@ -127,6 +135,30 @@ class CampusNavigationTest {
         compose.activityRule.scenario.recreate()
         compose.onNodeWithTag("notice-41001").assertExists()
         compose.onNodeWithContentDescription("Remove bookmark").assertExists()
+    }
+
+    @Test fun homeNoticeOpensNativeReaderAndBackReturnsToBoard() {
+        compose.onNodeWithText("Test fixture: Exams").performScrollTo().performClick()
+        compose.onNodeWithTag("notice-detail").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Back to notices").assertIsDisplayed()
+        compose.onNodeWithTag("detail-bookmark").performClick()
+        compose.activityRule.scenario.recreate()
+        compose.onNodeWithTag("notice-detail").assertIsDisplayed()
+        androidx.test.espresso.Espresso.pressBack()
+        compose.onNodeWithTag("notice-detail").assertDoesNotExist()
+        compose.onNodeWithTag("notice-search").assertExists()
+        compose.onNodeWithTag("bookmark-41001").assertContentDescriptionEquals("Remove bookmark")
+    }
+
+    @Test fun noticeReaderClosePreservesBoardQuery() {
+        tab("Notices")
+        compose.onNodeWithTag("notice-search").performTextInput("Exams")
+        compose.onNodeWithTag("notice-41002").assertDoesNotExist()
+        compose.onNodeWithTag("notice-41001").performClick()
+        compose.onNodeWithTag("notice-detail-close").performClick()
+        compose.onNodeWithTag("notice-search").assertTextContains("Exams")
+        compose.onNodeWithTag("notice-41001").assertExists()
+        compose.onNodeWithTag("notice-41002").assertDoesNotExist()
     }
 
     @Test fun themePersistsAcrossActivityRecreation() {

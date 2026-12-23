@@ -33,7 +33,7 @@ internal fun Account(navigate: (Page) -> Unit, model: AccountViewModel) = Scroll
                     OutlinedButton(onClick = model::restore, enabled = !model.busy) { Text("Retry connection") }
                 }
                 else -> {
-                    Text("Notices and campus links are open to everyone. You do not need a college account to browse.")
+                    Text("Public notices and campus resources are open to everyone. You do not need a college account to browse.")
                     Button(onClick = { navigate(Page.Welcome) }, enabled = !model.busy) { Text("Sign-in options") }
                 }
             }
@@ -45,8 +45,9 @@ internal fun Account(navigate: (Page) -> Unit, model: AccountViewModel) = Scroll
             Text(if (p == null) "Learn how student and teacher profiles work." else "Manage your details and optional photo.")
         }
     }
-    Tile("Settings", "Appearance and notice alerts", Icons.Default.Settings) { navigate(Page.Settings) }
-    Tile("About & privacy", "How the independent companion handles data", Icons.Default.Info) { navigate(Page.About) }
+    Tile("Settings", "Appearance, reading comfort and notice alerts", Icons.Default.Settings) { navigate(Page.Settings) }
+    Tile("About this app", "Meet the student-built campus companion", Icons.Default.Info, Modifier.testTag("account-about")) { navigate(Page.AppAbout) }
+    Tile("App privacy", "What stays on your phone and how to delete an account", Icons.Default.Lock, Modifier.testTag("account-privacy")) { navigate(Page.Privacy) }
     if (model.savedSession) {
         OutlinedButton(onClick = model::signOut, enabled = !model.busy) { Text("Sign out") }
         if (p != null) TextButton(onClick = { confirmDelete = true }, enabled = !model.busy) { Text("Delete companion account") }
