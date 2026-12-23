@@ -44,7 +44,8 @@ class CollegeContentReaderTest {
         val pdf = File.createTempFile("two-pages", ".pdf", cache)
         val png = File.createTempFile("sample", ".png", cache)
         try {
-            PdfDocument().use { doc ->
+            val doc = PdfDocument()
+            try {
                 listOf(Color.RED, Color.BLUE).forEachIndexed { i, color ->
                     val info = PdfDocument.PageInfo.Builder(100, 120, i + 1).create()
                     val page = doc.startPage(info)
@@ -52,7 +53,7 @@ class CollegeContentReaderTest {
                     doc.finishPage(page)
                 }
                 pdf.outputStream().use(doc::writeTo)
-            }
+            } finally { doc.close() }
             val first = renderReaderSheet(pdf, "application/pdf", 0)
             val next = renderReaderSheet(pdf, "application/pdf", 1)
             try {
