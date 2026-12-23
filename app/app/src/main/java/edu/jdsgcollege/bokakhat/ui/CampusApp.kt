@@ -56,6 +56,9 @@ import edu.jdsgcollege.bokakhat.feature.campus.*
 import edu.jdsgcollege.bokakhat.feature.account.*
 import edu.jdsgcollege.bokakhat.feature.profile.Profile
 import edu.jdsgcollege.bokakhat.feature.settings.Settings
+import edu.jdsgcollege.bokakhat.feature.settings.AppAbout
+import edu.jdsgcollege.bokakhat.feature.settings.AppPrivacy
+import edu.jdsgcollege.bokakhat.feature.settings.WithDisplayPreferences
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -72,6 +75,7 @@ fun CampusApp() {
     val stateHolder = rememberSaveableStateHolder()
     var settingsReturn by rememberSaveable { mutableStateOf(Page.Home.name) }
     var aboutReturn by rememberSaveable { mutableStateOf(Page.Campus.name) }
+    var infoReturn by rememberSaveable { mutableStateOf(Page.Account.name) }
     val dark = theme == "Dark" || (theme == "System" && isSystemInDarkTheme())
     SideEffect {
         (context as? Activity)?.window?.let { window ->
@@ -92,6 +96,7 @@ fun CampusApp() {
     val navigate: (Page) -> Unit = { destination ->
         if (destination == Page.Settings && current != Page.Settings) settingsReturn = current.name
         if (destination == Page.About && current != Page.About) aboutReturn = current.name
+        if (destination in listOf(Page.AppAbout, Page.Privacy) && current !in listOf(Page.AppAbout, Page.Privacy)) infoReturn = current.name
         if (destination == Page.Routine && current != Page.Routine) routineReturn = current.name
         page = destination.name
     }
@@ -100,6 +105,8 @@ fun CampusApp() {
             Page.Profile, Page.Welcome -> Page.Account.name
             Page.Settings -> settingsReturn
             Page.About -> aboutReturn
+            Page.Admissions, Page.AcademicCalendar -> Page.Campus.name
+            Page.AppAbout, Page.Privacy -> infoReturn
             Page.Routine -> routineReturn
             Page.Rooms -> Page.Campus.name
             else -> Page.Home.name
@@ -109,6 +116,7 @@ fun CampusApp() {
     LaunchedEffect(message) {
         message?.let { snackbar.showSnackbar(it); message = null }
     }
+    WithDisplayPreferences { reduceMotion ->
     CampusTheme(dark) {
         Scaffold(
             containerColor = MaterialTheme.colorScheme.background,
@@ -130,7 +138,7 @@ fun CampusApp() {
                         if (current !in tabs) IconButton(onClick = goBack) { Icon(Icons.Default.ArrowBack, "Back") }
                     },
                     actions = {
-                        if (current != Page.Settings) IconButton(onClick = { navigate(Page.Settings) }) {
+                        if (current !in listOf(Page.Settings, Page.AppAbout, Page.Privacy)) IconButton(onClick = { navigate(Page.Settings) }) {
                             Icon(Icons.Default.Settings, "Settings")
                         }
                     },
@@ -156,11 +164,14 @@ fun CampusApp() {
                 targetState = current,
                 modifier = Modifier.fillMaxSize().padding(padding),
                 transitionSpec = {
-                    val from = tabs.indexOf(initialState)
-                    val to = tabs.indexOf(targetState)
-                    val direction = if (from >= 0 && to >= 0 && to < from) -1 else 1
-                    (fadeIn(tween(220)) + slideInHorizontally(tween(300, easing = FastOutSlowInEasing)) { direction * it / 10 })
-                        .togetherWith(fadeOut(tween(140)) + slideOutHorizontally(tween(200)) { -direction * it / 16 })
+                    if (reduceMotion) EnterTransition.None togetherWith ExitTransition.None
+                    else {
+                        val from = tabs.indexOf(initialState)
+                        val to = tabs.indexOf(targetState)
+                        val direction = if (from >= 0 && to >= 0 && to < from) -1 else 1
+                        (fadeIn(tween(220)) + slideInHorizontally(tween(300, easing = FastOutSlowInEasing)) { direction * it / 10 })
+                            .togetherWith(fadeOut(tween(140)) + slideOutHorizontally(tween(200)) { -direction * it / 16 })
+                    }
                 }, label = "campus route"
             ) { destination ->
                 stateHolder.SaveableStateProvider(destination.name) {
@@ -178,15 +189,20 @@ fun CampusApp() {
                     Page.Rooms -> RoutineScreen(true) { navigate(Page.Routine) }
                     Page.Account -> Account(navigate, accountModel)
                     Page.Welcome -> Welcome(accountModel) { navigate(Page.Account) }
-                    Page.Settings -> Settings(theme) {
+                    Page.Settings -> Settings(theme, onTheme = {
                         theme = it
                         preferences.write(it)
-                    }
+                    }, navigate = navigate)
                     Page.Profile -> Profile(accountModel)
-                    Page.About -> About { openUrl(Website) }
+                    Page.About -> CollegeAbout()
+                    Page.Admissions -> Admissions()
+                    Page.AcademicCalendar -> AcademicCalendar()
+                    Page.AppAbout -> AppAbout()
+                    Page.Privacy -> AppPrivacy()
                 }
                 }
             }
         }
     }
+}
 }

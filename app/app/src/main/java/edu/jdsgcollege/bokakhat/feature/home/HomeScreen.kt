@@ -53,5 +53,5 @@ internal fun Home(model: NoticeViewModel, navigate: (Page) -> Unit, openBoard: (
         Icons.Default.Bookmark) { openBoard(true, null) }
     Tile("Class routine", "Your week, sorted by day and time", Icons.Default.Schedule) { navigate(Page.Routine) }
     Tile("Campus directory", "Room index, admissions and college resources", Icons.Default.School) { navigate(Page.Campus) }
-    Text("Independent student-developed companion", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
+    Text("Independent alternative built by a JDSG College student", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
 }

@@ -5,29 +5,49 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import edu.jdsgcollege.bokakhat.core.design.*
 import edu.jdsgcollege.bokakhat.core.navigation.Website
-import edu.jdsgcollege.bokakhat.core.navigation.collegeLink
+import edu.jdsgcollege.bokakhat.feature.content.CollegeContentReader
 import java.text.DateFormat
 import java.util.Date
+
+// Store only the metadata of the open article. A feed refresh cannot replace the
+// article under the reader, and rotating the phone does not lose their place in the board.
+private val openNoticeSaver = listSaver<Notice?, String>(
+    save = { n -> n?.let { listOf(it.id, it.title, it.category, it.description, it.sourceUrl, it.publishedAt) }.orEmpty() },
+    restore = { v -> if (v.size == 6) Notice(v[0], v[1], v[2], v[3], v[4], v[5]) else null }
+)
+
+// Older bookmarks contain this instructional string, not an excerpt of the article.
+private fun Notice.previewText() = description.takeUnless {
+    it == "Open the original notice on the college website."
+}.orEmpty()
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun Notices(openUrl: (String) -> Unit, model: NoticeViewModel, requestedId: String?, consumed: () -> Unit) {
     val filtered = model.filtered
-    var detailId by rememberSaveable { mutableStateOf<String?>(null) }
-    LaunchedEffect(requestedId) { if (requestedId != null) { detailId = requestedId; consumed() } }
+    var openNotice by rememberSaveable(stateSaver = openNoticeSaver) { mutableStateOf<Notice?>(null) }
+    val requested = requestedId?.let { id -> model.latest.firstOrNull { it.id == id } ?: filtered.firstOrNull { it.id == id } }
+    LaunchedEffect(requestedId, requested, model.refreshing) {
+        if (requestedId != null && (requested != null || !model.refreshing)) {
+            openNotice = requested
+            consumed()
+        }
+    }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { Section("Notice board", "Announcements and documents from the college website") }
         item {
@@ -70,12 +90,12 @@ internal fun Notices(openUrl: (String) -> Unit, model: NoticeViewModel, requeste
             if (filtering) TextButton(onClick = { model.query = ""; model.category = "All" }) { Text("Clear filters") }
         }
         items(filtered, key = { it.id }) { notice ->
-            Card(onClick = { detailId = notice.id }, modifier = Modifier.fillMaxWidth().testTag("notice-" + notice.id), shape = shape) {
+            Card(onClick = { openNotice = notice }, modifier = Modifier.fillMaxWidth().testTag("notice-" + notice.id), shape = shape) {
                 Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(notice.category.uppercase(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                         Text(notice.title, style = MaterialTheme.typography.titleMedium)
-                        if (notice.description.isNotBlank()) Text(notice.description, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        if (notice.previewText().isNotBlank()) Text(notice.previewText(), style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
                     val saved = notice.id in model.savedIds
                     IconButton(onClick = { model.toggleSaved(notice.id) }, modifier = Modifier.testTag("bookmark-" + notice.id)) {
@@ -86,16 +106,35 @@ internal fun Notices(openUrl: (String) -> Unit, model: NoticeViewModel, requeste
         }
         item { TextButton(onClick = { openUrl(Website) }) { Text("Visit college website") } }
     }
-    val notice = detailId?.let { id -> filtered.firstOrNull { it.id == id } ?: model.latest.firstOrNull { it.id == id } }
-    notice?.let {
-        ModalBottomSheet(onDismissRequest = { detailId = null }) {
-            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(notice.category.uppercase(), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                Section(notice.title, notice.description.takeIf { it.isNotBlank() })
-                collegeLink(notice.sourceUrl)?.let { link ->
-                    Button(onClick = { openUrl(link) }, modifier = Modifier.fillMaxWidth()) { Text("Open original notice") }
+    openNotice?.let { notice ->
+        Dialog(
+            onDismissRequest = { openNotice = null },
+            properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+        ) {
+            Surface(modifier = Modifier.fillMaxSize().testTag("notice-detail"), color = MaterialTheme.colorScheme.background) {
+                Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = { openNotice = null }, modifier = Modifier.testTag("notice-detail-close")) {
+                            Icon(Icons.Default.ArrowBack, contentDescription = "Back to notices")
+                        }
+                        Column(Modifier.weight(1f).padding(horizontal = 8.dp, vertical = 8.dp)) {
+                            Text("Notice reader", style = MaterialTheme.typography.titleMedium)
+                            Text(notice.category, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                        }
+                        val saved = notice.id in model.savedIds
+                        IconButton(onClick = { model.toggleSaved(notice.id) }, modifier = Modifier.testTag("detail-bookmark")) {
+                            Icon(if (saved) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
+                                contentDescription = if (saved) "Remove bookmark" else "Bookmark")
+                        }
+                    }
+                    HorizontalDivider()
+                    Box(Modifier.fillMaxWidth().weight(1f)) {
+                        key(notice.id, notice.sourceUrl) {
+                            CollegeContentReader(sourceUrl = notice.sourceUrl, postId = notice.id,
+                                fallbackTitle = notice.title, fallbackText = notice.previewText())
+                        }
+                    }
                 }
-                TextButton(onClick = { detailId = null }, modifier = Modifier.testTag("notice-detail-close")) { Text("Close") }
             }
         }
     }

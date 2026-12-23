@@ -9,6 +9,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -20,12 +21,13 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import edu.jdsgcollege.bokakhat.core.navigation.Page
 import edu.jdsgcollege.bokakhat.BuildConfig
 import edu.jdsgcollege.bokakhat.core.design.*
 import edu.jdsgcollege.bokakhat.data.local.NoticeAlerts
 
 @Composable
-internal fun Settings(theme: String, onTheme: (String) -> Unit) = ScrollPage {
+internal fun Settings(theme: String, onTheme: (String) -> Unit, navigate: (Page) -> Unit) = ScrollPage {
     val context = LocalContext.current
     var alerts by remember { mutableStateOf(NoticeAlerts.enabled(context)) }
     var blocked by remember { mutableStateOf(alerts && !NoticeAlerts.canPost(context)) }
@@ -72,8 +74,35 @@ internal fun Settings(theme: String, onTheme: (String) -> Unit) = ScrollPage {
             }
         }
     }
-    HorizontalDivider()
-    Section("On this device", "Theme, saved notices and your class routine stay on this phone. You can remove bookmarks and classes individually in their screens.")
-    Section("Account privacy", "Browsing does not require an account. Signing in sends a Google ID token to the configured companion server. Saving a profile submits the fields you choose to share.")
+    val options = LocalComfortOptions.current
+    val setOptions = LocalSetComfortOptions.current
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("Reading comfort", style = MaterialTheme.typography.titleLarge)
+            PreferenceSwitch("Larger app text", "Adds 18% to your Android text size in this app.", "larger-text", options.largerText) {
+                setOptions(options.copy(largerText = it))
+            }
+            HorizontalDivider()
+            PreferenceSwitch("Reduce page motion", "Switch between screens without slides or fades.", "reduce-motion", options.reducedMotion) {
+                setOptions(options.copy(reducedMotion = it))
+            }
+        }
+    }
+    Section("About the companion")
+    OutlinedButton(modifier = Modifier.fillMaxWidth().testTag("settings-about"), onClick = { navigate(Page.AppAbout) }) { Text("About this app") }
+    OutlinedButton(modifier = Modifier.fillMaxWidth().testTag("settings-privacy"), onClick = { navigate(Page.Privacy) }) { Text("App privacy") }
     Text("Version " + BuildConfig.VERSION_NAME + " · Independent campus companion", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+@Composable
+private fun PreferenceSwitch(title: String, summary: String, tag: String, checked: Boolean, change: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).testTag(tag)
+        .toggleable(value = checked, role = Role.Switch, onValueChange = change).padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            Text(summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Switch(checked = checked, onCheckedChange = null)
+    }
 }

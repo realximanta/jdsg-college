@@ -1,6 +1,6 @@
 # JDSG College · campus companion
 
-An independent, student-developed Android app for the JDSG College community in Bokakhat, Assam. The college’s [own website](https://jdsgcollege.edu.in/) is authoritative for notices, admissions, examination dates and academic records. This repository does not establish college endorsement.
+An independent alternative to browsing the college website, built by a JDSG College student for the community in Bokakhat, Assam. The college’s [own website](https://jdsgcollege.edu.in/) is authoritative for notices, admissions, examination dates and academic records. This repository does not establish college endorsement.
 
 | Component | Purpose |
 | --- | --- |
